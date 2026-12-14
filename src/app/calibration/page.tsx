@@ -1,12 +1,20 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, FileText, Lock, Unlock } from "lucide-react";
+import { AlertTriangle, CheckCheck, FileText, Lock, Send, Unlock } from "lucide-react";
 import { useCalibra } from "@/lib/storage/store";
 import { OrdinalRating, RATING_LABELS } from "@/lib/storage/types";
 import { BellCurveChart } from "@/components/shared/BellCurveChart";
 import { PacketStatusBadge, SkewStatusBadge } from "@/components/shared/StatusBadge";
 import { A4PacketModal } from "@/components/shared/A4PacketModal";
+import { ActionLoader } from "@/components/shared/ActionLoader";
+
+function formatEur(value: number): string {
+  return value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
 
 export default function CalibrationMeritPage() {
   const {
@@ -16,11 +24,14 @@ export default function CalibrationMeritPage() {
     packetComputedMap,
     setCommitteeRating,
     toggleLockPacket,
+    lockAllReadyPackets,
+    dispatchOutboxWebhook,
     updatePolicy,
   } = useCalibra();
 
   const [managerFilter, setManagerFilter] = useState<string>("all");
   const [modalEmployeeId, setModalEmployeeId] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState(false);
 
   const managerMap = useMemo(
     () => new Map(state.managers.map((m) => [m.id, m.name])),
@@ -44,6 +55,27 @@ export default function CalibrationMeritPage() {
 
   const modalComputed = modalEmployeeId ? packetComputedMap.get(modalEmployeeId) : null;
 
+  const handlePublishSummary = async () => {
+    setPublishing(true);
+    try {
+      await dispatchOutboxWebhook({
+        eventType: "calibration.committee_summary",
+        subject: `Calibration Cycle Snapshot: ${meritSummary.lockedCount}/${state.employees.length} locked, EUR ${formatEur(meritSummary.totalAllocatedEur)} allocated`,
+        bodyPreview: `Budget status: ${meritSummary.budgetStatus}. Locked: ${meritSummary.lockedCount}, Pending lock: ${meritSummary.pendingLockCount}, Blocked rewrite: ${meritSummary.blockedPacketCount}.`,
+        payload: {
+          cycleName: state.cycleName,
+          budgetStatus: meritSummary.budgetStatus,
+          totalAllocatedEur: meritSummary.totalAllocatedEur,
+          approvedBudgetEur: meritSummary.approvedBudgetEur,
+          lockedCount: meritSummary.lockedCount,
+          blockedPacketCount: meritSummary.blockedPacketCount,
+        },
+      });
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header & Live Merit Budget Solver Controls */}
@@ -53,7 +85,7 @@ export default function CalibrationMeritPage() {
             Cross-Team Calibration &amp; Merit Allocator
           </h1>
           <span className="font-mono-num text-xs text-[#52525B]">
-            Total Payroll Base: EUR {meritSummary.totalPayrollBaseEur.toLocaleString("en-US")}
+            Total Payroll Base: EUR {formatEur(meritSummary.totalPayrollBaseEur)}
           </span>
         </div>
 
@@ -74,11 +106,15 @@ export default function CalibrationMeritPage() {
               value={state.policy.meritPoolPct}
               onChange={(e) => {
                 const val = Math.min(25, Math.max(0, Number(e.target.value) || 0));
-                updatePolicy(
-                  { ...state.policy, meritPoolPct: val },
-                  `Adjusted merit pool budget to ${val.toFixed(1)}%.`
-                );
+                updatePolicy({ ...state.policy, meritPoolPct: val }, undefined, false);
               }}
+              onBlur={() =>
+                updatePolicy(
+                  state.policy,
+                  `Adjusted merit pool budget to ${state.policy.meritPoolPct.toFixed(1)}%.`,
+                  true
+                )
+              }
               className="mt-1 w-full border border-[#E4E4E7] bg-white px-3 py-1.5 font-mono-num text-sm text-[#09090B]"
             />
           </div>
@@ -99,11 +135,15 @@ export default function CalibrationMeritPage() {
               value={state.policy.minPromoRaisePct}
               onChange={(e) => {
                 const val = Math.min(50, Math.max(0, Number(e.target.value) || 0));
-                updatePolicy(
-                  { ...state.policy, minPromoRaisePct: val },
-                  `Adjusted promotion raise floor to ${val.toFixed(1)}%.`
-                );
+                updatePolicy({ ...state.policy, minPromoRaisePct: val }, undefined, false);
               }}
+              onBlur={() =>
+                updatePolicy(
+                  state.policy,
+                  `Adjusted promotion raise floor to ${state.policy.minPromoRaisePct.toFixed(1)}%.`,
+                  true
+                )
+              }
               className="mt-1 w-full border border-[#E4E4E7] bg-white px-3 py-1.5 font-mono-num text-sm text-[#09090B]"
             />
           </div>
@@ -111,15 +151,15 @@ export default function CalibrationMeritPage() {
           <div className="border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2">
             <div className="text-[11px] text-[#52525B]">Approved vs. Allocated</div>
             <div className="mt-0.5 font-mono-num text-sm font-semibold text-[#09090B]">
-              EUR {meritSummary.totalAllocatedEur.toLocaleString("en-US")} /{" "}
-              {meritSummary.approvedBudgetEur.toLocaleString("en-US")}
+              EUR {formatEur(meritSummary.totalAllocatedEur)} /{" "}
+              {formatEur(meritSummary.approvedBudgetEur)}
             </div>
           </div>
 
           <div className="border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2">
             <div className="text-[11px] text-[#52525B]">Promo Floor / Utilization</div>
             <div className="mt-0.5 font-mono-num text-sm font-semibold text-[#3730A3]">
-              EUR {meritSummary.promoFloorSpendEur.toLocaleString("en-US")} ({meritSummary.utilizationPct.toFixed(1)}%)
+              EUR {formatEur(meritSummary.promoFloorSpendEur)} ({meritSummary.utilizationPct.toFixed(1)}%)
             </div>
           </div>
         </div>
@@ -132,8 +172,25 @@ export default function CalibrationMeritPage() {
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               Guaranteed promotion floors exceed approved pool budget by EUR{" "}
-              {meritSummary.overageEur.toLocaleString("en-US")}. Raise merit pool % or reduce
+              {formatEur(meritSummary.overageEur)}. Raise merit pool % or reduce
               proposed promotions.
+            </span>
+          </div>
+        )}
+
+        {meritSummary.blockedPacketCount > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border border-[#E4E4E7] bg-[#FAFAFA] px-3.5 py-2 text-xs text-[#52525B]">
+            <span>
+              Provisional model holds{" "}
+              <span className="font-mono-num font-semibold text-[#09090B]">
+                EUR {formatEur(meritSummary.provisionalBlockedSpendEur)}
+              </span>{" "}
+              across {meritSummary.blockedPacketCount} packets blocked in{" "}
+              <span className="font-mono-num">NEEDS_EVIDENCE_REWRITE</span>. Payroll CSV
+              marks them <span className="font-mono-num">HOLD_BLOCKED_PACKET</span> until locked.
+            </span>
+            <span className="font-mono-num text-[#09090B]">
+              Locked {meritSummary.lockedCount}/{state.employees.length}
             </span>
           </div>
         )}
@@ -190,7 +247,7 @@ export default function CalibrationMeritPage() {
           <h2 className="text-base font-semibold text-[#09090B]">
             Committee Rating &amp; Merit Roster
           </h2>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label
               htmlFor="calib-manager-filter"
               className="text-xs font-medium text-[#52525B]"
@@ -210,6 +267,30 @@ export default function CalibrationMeritPage() {
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              disabled={meritSummary.pendingLockCount === 0}
+              onClick={lockAllReadyPackets}
+              className="no-wrap-control inline-flex items-center gap-1.5 border border-[#E4E4E7] bg-white px-2.5 py-1 text-xs font-medium text-[#09090B] hover:bg-[#F4F4F5] disabled:opacity-50"
+            >
+              <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Lock All Ready ({meritSummary.pendingLockCount})</span>
+            </button>
+            <button
+              type="button"
+              disabled={publishing}
+              onClick={() => void handlePublishSummary()}
+              className="no-wrap-control inline-flex items-center gap-1.5 bg-[#3730A3] px-3 py-1 text-xs font-medium text-white hover:bg-[#312E81] disabled:opacity-60"
+            >
+              {publishing ? (
+                <ActionLoader label="Publishing" />
+              ) : (
+                <>
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Publish Summary to Outbox</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
 
@@ -289,13 +370,13 @@ export default function CalibrationMeritPage() {
                       />
                     </td>
                     <td className="py-3 px-3 text-right font-mono-num text-xs text-[#52525B]">
-                      {emp.baseSalaryEur.toLocaleString("en-US")}
+                      {formatEur(emp.baseSalaryEur)}
                     </td>
                     <td className="py-3 px-3 text-right font-mono-num text-xs font-semibold text-[#3730A3]">
                       +{(alloc?.totalRaisePct ?? 0).toFixed(2)}%
                     </td>
                     <td className="py-3 px-3 text-right font-mono-num text-xs font-medium text-[#09090B]">
-                      {(alloc?.newSalaryEur ?? emp.baseSalaryEur).toLocaleString("en-US")}
+                      {formatEur(alloc?.newSalaryEur ?? emp.baseSalaryEur)}
                     </td>
                     <td className="py-3 px-4 text-right">
                       <div className="inline-flex items-center justify-end gap-1.5">
@@ -312,6 +393,11 @@ export default function CalibrationMeritPage() {
                         <button
                           type="button"
                           disabled={!locked && !comp?.readyToSubmit}
+                          title={
+                            !locked && !comp?.readyToSubmit
+                              ? "Resolve bias flags and verify quotes in Evidence Packets before locking."
+                              : undefined
+                          }
                           onClick={() => toggleLockPacket(emp.id, !locked)}
                           className={`no-wrap-control inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium ${
                             locked

@@ -17,7 +17,16 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { storageMode, saving, resetDemoWorkspace, state } = useCalibra();
+  const {
+    storageMode,
+    saving,
+    syncError,
+    resetDemoWorkspace,
+    state,
+    workspaceId,
+    aiProvider,
+    webhookUrl,
+  } = useCalibra();
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
@@ -45,8 +54,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="no-wrap-control border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-1 font-mono-num text-[11px] text-[#52525B]">
-                {saving ? "Syncing" : storageMode === "supabase" ? "Supabase" : "Local"}
+              <span
+                className={`no-wrap-control border px-2.5 py-1 font-mono-num text-[11px] ${
+                  syncError
+                    ? "border-[#DC2626]/40 bg-[#FEF2F2] text-[#B91C1C]"
+                    : "border-[#E4E4E7] bg-[#FAFAFA] text-[#52525B]"
+                }`}
+              >
+                {syncError
+                  ? "Sync failed"
+                  : saving
+                    ? "Syncing"
+                    : storageMode === "supabase"
+                      ? "Supabase"
+                      : "Local"}
               </span>
               <button
                 type="button"
@@ -95,7 +116,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsModal
+        key={`${workspaceId}-${aiProvider}-${webhookUrl}-${settingsOpen ? "1" : "0"}`}
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+      />
       <ToastViewport />
     </div>
   );

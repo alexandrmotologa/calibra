@@ -18,6 +18,7 @@ import { solveMeritPool } from "../src/lib/domain/merit-solver";
 import { parseEvidenceUpload } from "../src/lib/domain/intake-parser";
 import { buildMeritPayrollCsv, sanitizeCsvCell } from "../src/lib/domain/export-builder";
 import { createSeedState } from "../src/lib/data/seed";
+import { CalibraStateSchema } from "../src/lib/storage/types";
 
 describe("evidence-verifier", () => {
   it("verifies verbatim substring ignoring curly quotes, diacritics, and whitespace", () => {
@@ -253,5 +254,50 @@ describe("intake-parser and export-builder", () => {
       merit,
     });
     expect(csv.split("\r\n")[1].startsWith("'=EVIL_CYCLE")).toBe(true);
+    expect(csv.split("\r\n")[0]).toContain("payroll_eligibility");
+  });
+
+  it("ensures rewriting an absolute generalization leaves zero residual lexicon terms", () => {
+    const flags = lintTextForBias({
+      text: "Claire is a natural leader who always steps up and acts like a rockstar.",
+      claimId: "summary",
+      lexicon: DEFAULT_BIAS_LEXICON,
+      evidenceQuote: "Migrated 14 multi-tenant billing workers to cell-based partitioning.",
+      evidenceDate: "2026-08-19",
+      sourceLabel: "PR-4410",
+    });
+
+    const alwaysFlag = flags.find((f) => f.matchedPhrase.toLowerCase() === "always");
+    expect(alwaysFlag).toBeDefined();
+
+    const reLint = lintTextForBias({
+      text: alwaysFlag!.suggestedRewrite,
+      claimId: "summary",
+      lexicon: DEFAULT_BIAS_LEXICON,
+    });
+    expect(reLint).toHaveLength(0);
+  });
+
+  it("tracks locked, pending, and blocked payroll eligibility counts and rejects oversized state", () => {
+    const seed = createSeedState();
+    const merit = solveMeritPool({ employees: seed.employees, policy: seed.policy });
+    expect(merit.lockedCount).toBe(2);
+    expect(merit.blockedPacketCount).toBe(4);
+    expect(merit.pendingLockCount).toBe(8);
+    expect(merit.provisionalBlockedSpendEur).toBeGreaterThan(0);
+
+    const daniel = merit.allocations.find((a) => a.employeeId === "emp-06")!;
+    const claire = merit.allocations.find((a) => a.employeeId === "emp-01")!;
+    expect(daniel.payrollEligibility).toBe("ELIGIBLE_LOCKED");
+    expect(claire.payrollEligibility).toBe("HOLD_BLOCKED_PACKET");
+
+    const oversized = {
+      ...seed,
+      employees: Array.from({ length: 251 }, (_, i) => ({
+        ...seed.employees[0],
+        id: `emp-extra-${i}`,
+      })),
+    };
+    expect(CalibraStateSchema.safeParse(oversized).success).toBe(false);
   });
 });

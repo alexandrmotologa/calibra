@@ -69,6 +69,7 @@ interface CalibraContextValue {
   workspaceId: string;
   hydrated: boolean;
   saving: boolean;
+  syncError: boolean;
   aiApiKey: string;
   aiProvider: "auto" | "gemini" | "openai" | "anthropic" | "deterministic";
   webhookUrl: string;
@@ -101,7 +102,20 @@ interface CalibraContextValue {
     promotionProposed: boolean
   ) => void;
   toggleLockPacket: (employeeId: string, lock: boolean) => void;
-  updatePolicy: (nextPolicy: CalibrationPolicy, summary?: string) => void;
+  lockAllReadyPackets: () => void;
+  addEmployeePacket: (input: {
+    name: string;
+    roleTitle: string;
+    department: string;
+    currentLevel: EmployeePacket["currentLevel"];
+    targetLevel: EmployeePacket["targetLevel"];
+    managerId: string;
+    baseSalaryEur: number;
+    proposedRating: OrdinalRating;
+    promotionProposed: boolean;
+    rawEvidenceText: string;
+  }) => void;
+  updatePolicy: (nextPolicy: CalibrationPolicy, summary?: string, logAudit?: boolean) => void;
   updateLadders: (ladders: CompetencyLadder[]) => void;
   updateBiasLexicon: (lexicon: BiasLexiconRule[]) => void;
   dispatchOutboxWebhook: (params: {
@@ -165,6 +179,7 @@ export function CalibraProvider({ children }: { children: React.ReactNode }) {
   const [workspaceId, setWorkspaceId] = useState<string>("default");
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
+  const [syncError, setSyncError] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const [aiApiKey, setAiApiKey] = useState<string>("");
@@ -252,19 +267,30 @@ export function CalibraProvider({ children }: { children: React.ReactNode }) {
       saveTimerRef.current = setTimeout(async () => {
         setSaving(true);
         try {
-          await fetch(`/api/workspace?workspaceId=${encodeURIComponent(workspaceId)}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ state: next }),
-          });
+          const res = await fetch(
+            `/api/workspace?workspaceId=${encodeURIComponent(workspaceId)}`,
+            {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ state: next }),
+            }
+          );
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          setSyncError(false);
         } catch {
-          // Local state remains intact
+          setSyncError(true);
+          pushToast(
+            "error",
+            "Remote workspace sync failed. Edits remain saved in this browser."
+          );
         } finally {
           setSaving(false);
         }
       }, 350);
     },
-    [storageMode, workspaceId]
+    [pushToast, storageMode, workspaceId]
   );
 
   const commitState = useCallback(
@@ -541,17 +567,111 @@ export function CalibraProvider({ children }: { children: React.ReactNode }) {
     [commitState, packetComputedMap, pushToast]
   );
 
+  const lockAllReadyPackets = useCallback(() => {
+    const readyIds = Array.from(packetComputedMap.values())
+      .filter((c) => c.employee.packetStatus === "READY_FOR_CALIBRATION" && c.readyToSubmit)
+      .map((c) => c.employee.id);
+
+    if (readyIds.length === 0) {
+      pushToast("info", "No unlocked READY_FOR_CALIBRATION packets to lock.");
+      return;
+    }
+
+    const readySet = new Set(readyIds);
+    const nowIso = new Date().toISOString();
+    commitState((prev) => ({
+      ...prev,
+      employees: prev.employees.map((emp) =>
+        readySet.has(emp.id)
+          ? {
+              ...emp,
+              packetStatus: "LOCKED",
+              lockedBy: "Calibration Committee",
+              lockedAt: nowIso,
+            }
+          : emp
+      ),
+      auditLog: prependAudit(prev.auditLog, {
+        actor: "committee",
+        actorName: "Calibration Committee",
+        workflow: "calibration",
+        summary: `Batch-locked ${readyIds.length} verified employee calibration packets.`,
+      }),
+    }));
+    pushToast("success", `Locked ${readyIds.length} verified packets.`);
+  }, [commitState, packetComputedMap, pushToast]);
+
+  const addEmployeePacket = useCallback(
+    (input: {
+      name: string;
+      roleTitle: string;
+      department: string;
+      currentLevel: EmployeePacket["currentLevel"];
+      targetLevel: EmployeePacket["targetLevel"];
+      managerId: string;
+      baseSalaryEur: number;
+      proposedRating: OrdinalRating;
+      promotionProposed: boolean;
+      rawEvidenceText: string;
+    }) => {
+      const id = `emp-${Date.now().toString(36)}`;
+      const newEmp: EmployeePacket = {
+        id,
+        name: input.name.trim(),
+        roleTitle: input.roleTitle.trim() || "Software Engineer",
+        department: input.department.trim() || "Engineering",
+        currentLevel: input.currentLevel,
+        targetLevel: input.targetLevel,
+        managerId: input.managerId,
+        baseSalaryEur: Math.max(20_000, input.baseSalaryEur),
+        proposedRating: input.proposedRating,
+        finalRating: input.proposedRating,
+        promotionProposed: input.proposedRating === 1 ? false : input.promotionProposed,
+        packetStatus: "NEEDS_EVIDENCE_REWRITE",
+        lockedBy: null,
+        lockedAt: null,
+        submittedBy: null,
+        submittedAt: null,
+        rawEvidenceText: input.rawEvidenceText,
+        managerSummary: "",
+        claims: [],
+      };
+
+      commitState((prev) => ({
+        ...prev,
+        selectedEmployeeId: id,
+        employees: [
+          recomputePacket(newEmp, prev.biasLexicon, prev.policy.minSpecificityDensity)
+            .employee,
+          ...prev.employees,
+        ],
+        auditLog: prependAudit(prev.auditLog, {
+          actor: "manager",
+          actorName:
+            prev.managers.find((m) => m.id === input.managerId)?.name ?? "Manager",
+          workflow: "intake",
+          summary: `Added ${newEmp.name} (${newEmp.currentLevel} to ${newEmp.targetLevel}) to calibration cycle.`,
+        }),
+      }));
+      pushToast("success", `Added ${newEmp.name} to calibration cycle.`);
+    },
+    [commitState, pushToast]
+  );
+
   const updatePolicy = useCallback(
-    (nextPolicy: CalibrationPolicy, summary?: string) => {
+    (nextPolicy: CalibrationPolicy, summary?: string, logAudit = true) => {
       commitState((prev) => ({
         ...prev,
         policy: nextPolicy,
-        auditLog: prependAudit(prev.auditLog, {
-          actor: "people_ops",
-          actorName: "People Ops",
-          workflow: "frameworks",
-          summary: summary ?? "Updated calibration policy thresholds and merit pool settings.",
-        }),
+        auditLog: logAudit
+          ? prependAudit(prev.auditLog, {
+              actor: "people_ops",
+              actorName: "People Ops",
+              workflow: "frameworks",
+              summary:
+                summary ?? "Updated calibration policy thresholds and merit pool settings.",
+            })
+          : prev.auditLog,
       }));
     },
     [commitState]
@@ -689,6 +809,7 @@ export function CalibraProvider({ children }: { children: React.ReactNode }) {
         workspaceId,
         hydrated,
         saving,
+        syncError,
         aiApiKey,
         aiProvider,
         webhookUrl,
@@ -703,6 +824,8 @@ export function CalibraProvider({ children }: { children: React.ReactNode }) {
         submitPacketToCalibration,
         setCommitteeRating,
         toggleLockPacket,
+        lockAllReadyPackets,
+        addEmployeePacket,
         updatePolicy,
         updateLadders,
         updateBiasLexicon,

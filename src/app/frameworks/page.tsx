@@ -6,6 +6,7 @@ import { useCalibra } from "@/lib/storage/store";
 import {
   BiasCategory,
   BiasLexiconRule,
+  CalibrationPolicy,
   COMPETENCY_NAMES,
   CompetencyLadder,
   RoleLevel,
@@ -13,9 +14,148 @@ import {
 import { buildMeritPayrollCsv } from "@/lib/domain/export-builder";
 import { downloadTextFile } from "@/lib/utils/download";
 
+function PolicyRulesForm({
+  policy,
+  onSave,
+  onError,
+}: {
+  policy: CalibrationPolicy;
+  onSave: (nextPolicy: CalibrationPolicy) => void;
+  onError: (msg: string) => void;
+}) {
+  const [distDraft, setDistDraft] = useState<[number, number, number, number]>(
+    policy.targetDistribution
+  );
+  const [zThreshold, setZThreshold] = useState<number>(policy.zScoreThreshold);
+  const [minSample, setMinSample] = useState<number>(policy.minTeamSampleSize);
+  const [minDensity, setMinDensity] = useState<number>(policy.minSpecificityDensity);
+
+  const distSum = distDraft.reduce((acc, v) => acc + v, 0);
+  const distValid = Math.abs(distSum - 100) < 0.05;
+
+  const handleSavePolicy = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!distValid) {
+      onError("Target rating percentages must sum to 100%.");
+      return;
+    }
+    onSave({
+      ...policy,
+      targetDistribution: distDraft,
+      zScoreThreshold: zThreshold,
+      minTeamSampleSize: minSample,
+      minSpecificityDensity: minDensity,
+    });
+  };
+
+  return (
+    <form onSubmit={handleSavePolicy} className="space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {(["1 Below", "2 Meets", "3 Exceeds", "4 Redefines"] as const).map(
+          (label, idx) => (
+            <div key={label}>
+              <label
+                htmlFor={`dist-tier-${idx}`}
+                className="block text-[11px] font-medium text-[#52525B]"
+              >
+                {label} (%)
+              </label>
+              <input
+                id={`dist-tier-${idx}`}
+                type="number"
+                min={0}
+                max={100}
+                value={distDraft[idx]}
+                onChange={(e) => {
+                  const next = [...distDraft] as [number, number, number, number];
+                  next[idx] = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                  setDistDraft(next);
+                }}
+                className="mt-1 w-full border border-[#E4E4E7] bg-white px-2.5 py-1.5 font-mono-num text-sm text-[#09090B]"
+              />
+            </div>
+          )
+        )}
+      </div>
+
+      <div
+        className={`font-mono-num text-xs ${
+          distValid ? "text-[#047857]" : "text-[#DC2626]"
+        }`}
+      >
+        Distribution sum: {distSum.toFixed(1)}% (must equal 100%)
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label
+            htmlFor="policy-z-threshold"
+            className="block text-[11px] font-medium text-[#52525B]"
+          >
+            Z-Score Skew |z|
+          </label>
+          <input
+            id="policy-z-threshold"
+            type="number"
+            min={0.5}
+            max={3.5}
+            step={0.05}
+            value={zThreshold}
+            onChange={(e) => setZThreshold(Number(e.target.value) || 1.25)}
+            className="mt-1 w-full border border-[#E4E4E7] bg-white px-2.5 py-1.5 font-mono-num text-sm text-[#09090B]"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="policy-min-sample"
+            className="block text-[11px] font-medium text-[#52525B]"
+          >
+            Min Team n
+          </label>
+          <input
+            id="policy-min-sample"
+            type="number"
+            min={2}
+            max={20}
+            value={minSample}
+            onChange={(e) => setMinSample(Number(e.target.value) || 3)}
+            className="mt-1 w-full border border-[#E4E4E7] bg-white px-2.5 py-1.5 font-mono-num text-sm text-[#09090B]"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="policy-min-density"
+            className="block text-[11px] font-medium text-[#52525B]"
+          >
+            Min Specificity %
+          </label>
+          <input
+            id="policy-min-density"
+            type="number"
+            min={30}
+            max={100}
+            value={minDensity}
+            onChange={(e) => setMinDensity(Number(e.target.value) || 70)}
+            className="mt-1 w-full border border-[#E4E4E7] bg-white px-2.5 py-1.5 font-mono-num text-sm text-[#09090B]"
+          />
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        disabled={!distValid}
+        className="no-wrap-control bg-[#3730A3] px-4 py-2 text-xs font-medium text-white hover:bg-[#312E81] disabled:bg-[#D4D4D8] disabled:text-[#71717A]"
+      >
+        Save Policy Rules
+      </button>
+    </form>
+  );
+}
+
 export default function FrameworksAndExportsPage() {
   const {
     state,
+    hydrated,
     meritSummary,
     updatePolicy,
     updateLadders,
@@ -23,42 +163,13 @@ export default function FrameworksAndExportsPage() {
     pushToast,
   } = useCalibra();
 
-  const [distDraft, setDistDraft] = useState<[number, number, number, number]>(
-    state.policy.targetDistribution
-  );
-  const [zThreshold, setZThreshold] = useState<number>(state.policy.zScoreThreshold);
-  const [minSample, setMinSample] = useState<number>(state.policy.minTeamSampleSize);
-  const [minDensity, setMinDensity] = useState<number>(state.policy.minSpecificityDensity);
-
   const [selectedLevel, setSelectedLevel] = useState<RoleLevel>("L5");
   const [newPhrase, setNewPhrase] = useState("");
   const [newCategory, setNewCategory] = useState<BiasCategory>("TRAIT_LABEL");
   const [newHint, setNewHint] = useState("");
 
-  const distSum = distDraft.reduce((acc, v) => acc + v, 0);
-  const distValid = Math.abs(distSum - 100) < 0.05;
-
   const activeLadder =
     state.ladders.find((l) => l.level === selectedLevel) ?? state.ladders[0];
-
-  const handleSavePolicy = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!distValid) {
-      pushToast("error", "Target rating percentages must sum to 100%.");
-      return;
-    }
-    updatePolicy(
-      {
-        ...state.policy,
-        targetDistribution: distDraft,
-        zScoreThreshold: zThreshold,
-        minTeamSampleSize: minSample,
-        minSpecificityDensity: minDensity,
-      },
-      "Saved calibration distribution targets and gate thresholds."
-    );
-    pushToast("success", "Calibration policy updated.");
-  };
 
   const handleUpdateLadderExpectation = (
     comp: (typeof COMPETENCY_NAMES)[number],
@@ -142,106 +253,18 @@ export default function FrameworksAndExportsPage() {
           <h2 className="text-base font-semibold text-[#09090B] border-b border-[#E4E4E7] pb-2.5">
             Calibration Distribution &amp; Gate Rules
           </h2>
-          <form onSubmit={handleSavePolicy} className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {(["1 Below", "2 Meets", "3 Exceeds", "4 Redefines"] as const).map(
-                (label, idx) => (
-                  <div key={label}>
-                    <label
-                      htmlFor={`dist-tier-${idx}`}
-                      className="block text-[11px] font-medium text-[#52525B]"
-                    >
-                      {label} (%)
-                    </label>
-                    <input
-                      id={`dist-tier-${idx}`}
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={distDraft[idx]}
-                      onChange={(e) => {
-                        const next = [...distDraft] as [number, number, number, number];
-                        next[idx] = Math.max(0, Math.min(100, Number(e.target.value) || 0));
-                        setDistDraft(next);
-                      }}
-                      className="mt-1 w-full border border-[#E4E4E7] bg-white px-2.5 py-1.5 font-mono-num text-sm text-[#09090B]"
-                    />
-                  </div>
-                )
-              )}
-            </div>
-
-            <div
-              className={`font-mono-num text-xs ${
-                distValid ? "text-[#047857]" : "text-[#DC2626]"
-              }`}
-            >
-              Distribution sum: {distSum.toFixed(1)}% (must equal 100%)
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label
-                  htmlFor="policy-z-threshold"
-                  className="block text-[11px] font-medium text-[#52525B]"
-                >
-                  Z-Score Skew |z|
-                </label>
-                <input
-                  id="policy-z-threshold"
-                  type="number"
-                  min={0.5}
-                  max={3.5}
-                  step={0.05}
-                  value={zThreshold}
-                  onChange={(e) => setZThreshold(Number(e.target.value) || 1.25)}
-                  className="mt-1 w-full border border-[#E4E4E7] bg-white px-2.5 py-1.5 font-mono-num text-sm text-[#09090B]"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="policy-min-sample"
-                  className="block text-[11px] font-medium text-[#52525B]"
-                >
-                  Min Team n
-                </label>
-                <input
-                  id="policy-min-sample"
-                  type="number"
-                  min={2}
-                  max={20}
-                  value={minSample}
-                  onChange={(e) => setMinSample(Number(e.target.value) || 3)}
-                  className="mt-1 w-full border border-[#E4E4E7] bg-white px-2.5 py-1.5 font-mono-num text-sm text-[#09090B]"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="policy-min-density"
-                  className="block text-[11px] font-medium text-[#52525B]"
-                >
-                  Min Specificity %
-                </label>
-                <input
-                  id="policy-min-density"
-                  type="number"
-                  min={30}
-                  max={100}
-                  value={minDensity}
-                  onChange={(e) => setMinDensity(Number(e.target.value) || 70)}
-                  className="mt-1 w-full border border-[#E4E4E7] bg-white px-2.5 py-1.5 font-mono-num text-sm text-[#09090B]"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={!distValid}
-              className="no-wrap-control bg-[#3730A3] px-4 py-2 text-xs font-medium text-white hover:bg-[#312E81] disabled:bg-[#D4D4D8] disabled:text-[#71717A]"
-            >
-              Save Policy Rules
-            </button>
-          </form>
+          <PolicyRulesForm
+            key={`${hydrated ? "1" : "0"}-${state.policy.targetDistribution.join("-")}-${state.policy.zScoreThreshold}-${state.policy.minTeamSampleSize}-${state.policy.minSpecificityDensity}`}
+            policy={state.policy}
+            onSave={(nextPolicy) => {
+              updatePolicy(
+                nextPolicy,
+                "Saved calibration distribution targets and gate thresholds."
+              );
+              pushToast("success", "Calibration policy updated.");
+            }}
+            onError={(msg) => pushToast("error", msg)}
+          />
         </section>
 
         {/* Competency Ladders (L3 -> L6) */}

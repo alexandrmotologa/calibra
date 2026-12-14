@@ -9,6 +9,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  UserPlus,
 } from "lucide-react";
 import { useCalibra } from "@/lib/storage/store";
 import {
@@ -16,6 +17,9 @@ import {
   CompetencyClaim,
   CompetencyName,
   OrdinalRating,
+  RATING_LABELS,
+  ROLE_LEVELS,
+  RoleLevel,
 } from "@/lib/storage/types";
 import { MAX_EVIDENCE_CHARS, parseEvidenceUpload } from "@/lib/domain/intake-parser";
 import { PacketStatusBadge } from "@/components/shared/StatusBadge";
@@ -40,6 +44,7 @@ export default function EvidencePacketsPage() {
     updateEmployeePacket,
     applyBiasRewrite,
     submitPacketToCalibration,
+    addEmployeePacket,
     aiApiKey,
     aiProvider,
     pushToast,
@@ -47,6 +52,15 @@ export default function EvidencePacketsPage() {
 
   const [compiling, setCompiling] = useState(false);
   const [compileNotice, setCompileNotice] = useState<string | null>(null);
+  const [showAddReviewee, setShowAddReviewee] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newRoleTitle, setNewRoleTitle] = useState("Software Engineer");
+  const [newLevel, setNewLevel] = useState<RoleLevel>("L4");
+  const [newTargetLevel, setNewTargetLevel] = useState<RoleLevel>("L5");
+  const [newManagerId, setNewManagerId] = useState(state.managers[0]?.id ?? "mgr-elena");
+  const [newBaseSalary, setNewBaseSalary] = useState(88000);
+  const [newProposedRating, setNewProposedRating] = useState<OrdinalRating>(3);
+  const [newPromo, setNewPromo] = useState(false);
   const [activeMatchRange, setActiveMatchRange] = useState<{
     start: number;
     end: number;
@@ -314,6 +328,14 @@ export default function EvidencePacketsPage() {
             </button>
             <button
               type="button"
+              onClick={() => setShowAddReviewee((v) => !v)}
+              className="no-wrap-control inline-flex items-center gap-1.5 border border-[#E4E4E7] bg-white px-3 py-1.5 text-xs font-medium text-[#09090B] hover:bg-[#F4F4F5]"
+            >
+              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{showAddReviewee ? "Close Intake" : "Add Reviewee"}</span>
+            </button>
+            <button
+              type="button"
               disabled={compiling}
               onClick={() => void handleCompilePacket()}
               className="no-wrap-control inline-flex items-center gap-1.5 bg-[#3730A3] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#312E81] disabled:opacity-60"
@@ -329,6 +351,164 @@ export default function EvidencePacketsPage() {
             </button>
           </div>
         </div>
+
+        {showAddReviewee && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (newName.trim().length < 2) {
+                pushToast("error", "Enter a reviewee full name.");
+                return;
+              }
+              const mgr = state.managers.find((m) => m.id === newManagerId);
+              addEmployeePacket({
+                name: newName,
+                roleTitle: newRoleTitle,
+                department: mgr?.department ?? "Engineering",
+                currentLevel: newLevel,
+                targetLevel: newTargetLevel,
+                managerId: newManagerId,
+                baseSalaryEur: newBaseSalary,
+                proposedRating: newProposedRating,
+                promotionProposed: newPromo,
+                rawEvidenceText: SAMPLE_DELIVERY_LOG,
+              });
+              setNewName("");
+              setShowAddReviewee(false);
+            }}
+            className="border border-[#E4E4E7] bg-[#FAFAFA] p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
+          >
+            <div className="lg:col-span-2">
+              <label htmlFor="new-rev-name" className="block text-[11px] font-medium text-[#52525B]">
+                Reviewee Full Name
+              </label>
+              <input
+                id="new-rev-name"
+                type="text"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g. Andrei Ionescu"
+                className="mt-1 w-full border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs text-[#09090B]"
+              />
+            </div>
+            <div>
+              <label htmlFor="new-rev-role" className="block text-[11px] font-medium text-[#52525B]">
+                Role Title
+              </label>
+              <input
+                id="new-rev-role"
+                type="text"
+                value={newRoleTitle}
+                onChange={(e) => setNewRoleTitle(e.target.value)}
+                className="mt-1 w-full border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs text-[#09090B]"
+              />
+            </div>
+            <div>
+              <label htmlFor="new-rev-mgr" className="block text-[11px] font-medium text-[#52525B]">
+                Manager
+              </label>
+              <select
+                id="new-rev-mgr"
+                value={newManagerId}
+                onChange={(e) => setNewManagerId(e.target.value)}
+                className="mt-1 w-full border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs text-[#09090B]"
+              >
+                {state.managers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="new-rev-lvl" className="block text-[11px] font-medium text-[#52525B]">
+                  From
+                </label>
+                <select
+                  id="new-rev-lvl"
+                  value={newLevel}
+                  onChange={(e) => setNewLevel(e.target.value as RoleLevel)}
+                  className="mt-1 w-full border border-[#E4E4E7] bg-white px-2 py-1.5 font-mono-num text-xs text-[#09090B]"
+                >
+                  {ROLE_LEVELS.map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      {lvl}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="new-rev-target" className="block text-[11px] font-medium text-[#52525B]">
+                  Target
+                </label>
+                <select
+                  id="new-rev-target"
+                  value={newTargetLevel}
+                  onChange={(e) => setNewTargetLevel(e.target.value as RoleLevel)}
+                  className="mt-1 w-full border border-[#E4E4E7] bg-white px-2 py-1.5 font-mono-num text-xs text-[#09090B]"
+                >
+                  {ROLE_LEVELS.map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      {lvl}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="flex-1">
+                <label htmlFor="new-rev-salary" className="block text-[11px] font-medium text-[#52525B]">
+                  Base EUR
+                </label>
+                <input
+                  id="new-rev-salary"
+                  type="number"
+                  min={20000}
+                  step={1000}
+                  value={newBaseSalary}
+                  onChange={(e) => setNewBaseSalary(Number(e.target.value) || 60000)}
+                  className="mt-1 w-full border border-[#E4E4E7] bg-white px-2 py-1.5 font-mono-num text-xs text-[#09090B]"
+                />
+              </div>
+              <button
+                type="submit"
+                className="no-wrap-control bg-[#3730A3] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#312E81]"
+              >
+                Create
+              </button>
+            </div>
+            <div className="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center gap-4 pt-1">
+              <div className="flex items-center gap-2">
+                <label htmlFor="new-rev-rating" className="text-[11px] font-medium text-[#52525B]">
+                  Proposed Rating
+                </label>
+                <select
+                  id="new-rev-rating"
+                  value={newProposedRating}
+                  onChange={(e) => setNewProposedRating(Number(e.target.value) as OrdinalRating)}
+                  className="border border-[#E4E4E7] bg-white px-2 py-1 font-mono-num text-xs text-[#09090B]"
+                >
+                  {([1, 2, 3, 4] as OrdinalRating[]).map((r) => (
+                    <option key={r} value={r}>
+                      {r} {RATING_LABELS[r]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <label className="inline-flex items-center gap-1.5 text-xs text-[#09090B]">
+                <input
+                  type="checkbox"
+                  checked={newPromo}
+                  disabled={newProposedRating === 1}
+                  onChange={(e) => setNewPromo(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#3730A3]"
+                />
+                <span>Promotion Proposed</span>
+              </label>
+            </div>
+          </form>
+        )}
 
         {/* Employee Selector Strip */}
         <div className="flex flex-wrap items-center gap-3 border-t border-[#E4E4E7] pt-3">
@@ -366,6 +546,58 @@ export default function EvidencePacketsPage() {
             <span>
               Verified: {verification.verifiedCount}/{verification.totalClaims}
             </span>
+            <label htmlFor="packet-proposed-rating" className="sr-only">
+              Proposed Rating
+            </label>
+            <select
+              id="packet-proposed-rating"
+              disabled={selectedEmployee.packetStatus === "LOCKED"}
+              value={selectedEmployee.proposedRating}
+              onChange={(e) => {
+                const nextRating = Number(e.target.value) as OrdinalRating;
+                updateEmployeePacket(
+                  selectedEmployee.id,
+                  (prev) => ({
+                    ...prev,
+                    proposedRating: nextRating,
+                    finalRating: nextRating,
+                    promotionProposed: nextRating === 1 ? false : prev.promotionProposed,
+                  }),
+                  `Updated proposed rating for ${selectedEmployee.name} to ${nextRating} (${RATING_LABELS[nextRating]}).`
+                );
+              }}
+              className="border border-[#E4E4E7] bg-white px-2 py-1 text-xs text-[#09090B] disabled:bg-[#F4F4F5]"
+            >
+              {([1, 2, 3, 4] as OrdinalRating[]).map((r) => (
+                <option key={r} value={r}>
+                  Proposed: {r} {RATING_LABELS[r]}
+                </option>
+              ))}
+            </select>
+            <label className="inline-flex items-center gap-1.5 text-xs text-[#09090B]">
+              <input
+                type="checkbox"
+                disabled={
+                  selectedEmployee.packetStatus === "LOCKED" ||
+                  selectedEmployee.proposedRating === 1
+                }
+                checked={
+                  selectedEmployee.promotionProposed && selectedEmployee.proposedRating >= 2
+                }
+                onChange={(e) =>
+                  updateEmployeePacket(
+                    selectedEmployee.id,
+                    (prev) => ({
+                      ...prev,
+                      promotionProposed: e.target.checked,
+                    }),
+                    `${e.target.checked ? "Marked" : "Cleared"} promotion proposal for ${selectedEmployee.name}.`
+                  )
+                }
+                className="h-3.5 w-3.5 accent-[#3730A3]"
+              />
+              <span>Promo</span>
+            </label>
             <PacketStatusBadge status={selectedEmployee.packetStatus} />
           </div>
         </div>

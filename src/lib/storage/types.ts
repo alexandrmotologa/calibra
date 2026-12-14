@@ -91,7 +91,7 @@ export const EmployeePacketSchema = z.object({
   submittedAt: z.string().nullable(),
   rawEvidenceText: z.string().max(25_000),
   managerSummary: z.string().max(8_000),
-  claims: z.array(CompetencyClaimSchema),
+  claims: z.array(CompetencyClaimSchema).max(25),
 });
 export type EmployeePacket = z.infer<typeof EmployeePacketSchema>;
 
@@ -174,11 +174,11 @@ export const CalibraStateSchema = z.object({
   cycleName: z.string().min(1).max(120),
   selectedEmployeeId: z.string().min(1),
   policy: CalibrationPolicySchema,
-  ladders: z.array(CompetencyLadderSchema).min(1),
-  biasLexicon: z.array(BiasLexiconRuleSchema),
-  managers: z.array(ManagerProfileSchema).min(1),
-  employees: z.array(EmployeePacketSchema).min(1),
-  auditLog: z.array(AuditEventSchema),
-  outbox: z.array(OutboxMessageSchema),
+  ladders: z.array(CompetencyLadderSchema).min(1).max(10),
+  biasLexicon: z.array(BiasLexiconRuleSchema).max(200),
+  managers: z.array(ManagerProfileSchema).min(1).max(50),
+  employees: z.array(EmployeePacketSchema).min(1).max(250),
+  auditLog: z.array(AuditEventSchema).max(100),
+  outbox: z.array(OutboxMessageSchema).max(100),
 });
 export type CalibraState = z.infer<typeof CalibraStateSchema>;

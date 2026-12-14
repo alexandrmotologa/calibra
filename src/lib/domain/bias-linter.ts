@@ -190,17 +190,41 @@ function getEnclosingSentence(text: string, index: number): string {
   return text.slice(start, index + endOffset).trim();
 }
 
+function stripAllLexiconTerms(text: string, lexicon: BiasLexiconRule[]): string {
+  let cleaned = text;
+  for (const rule of lexicon) {
+    const escaped = escapeRegExp(rule.phrase.trim());
+    if (!escaped) continue;
+    const regex = new RegExp(`(?<![A-Za-z0-9-])${escaped}(?![A-Za-z0-9-])`, "gi");
+    cleaned = cleaned.replace(regex, "");
+  }
+  return cleaned
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/\b(is a|acts like a|who|and)\s*([,.;:!?]|$)/gi, "$2")
+    .trim();
+}
+
 function buildObservableRewrite(params: {
   narrative: string;
   matchedStart: number;
   matchedEnd: number;
   rule: BiasLexiconRule;
+  lexicon: BiasLexiconRule[];
   evidenceQuote?: string;
   evidenceDate?: string;
   sourceLabel?: string;
 }): string {
-  const { narrative, matchedStart, matchedEnd, rule, evidenceQuote, evidenceDate, sourceLabel } =
-    params;
+  const {
+    narrative,
+    matchedStart,
+    matchedEnd,
+    rule,
+    lexicon,
+    evidenceQuote,
+    evidenceDate,
+    sourceLabel,
+  } = params;
   const quoteSnippet = (evidenceQuote ?? "").trim();
   const datePart = evidenceDate?.trim() || "this cycle";
   const sourcePart = sourceLabel?.trim() || "verified delivery log";
@@ -213,17 +237,25 @@ function buildObservableRewrite(params: {
     if (rule.category === "ABSOLUTE_GENERALIZATION") {
       const prefix = narrative.slice(0, matchedStart).trim();
       const suffix = narrative.slice(matchedEnd).trim();
-      const joined = [prefix, suffix].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
-      const base = joined ? `${joined.replace(/[.]+$/, "")}` : "Observed pattern";
-      return `${base} per ${sourcePart} (${datePart}): "${cleanQuote}".`;
+      const stripped = stripAllLexiconTerms([prefix, suffix].filter(Boolean).join(" "), lexicon);
+      const residualHits = lexicon.some((r) => {
+        const esc = escapeRegExp(r.phrase.trim());
+        return esc
+          ? new RegExp(`(?<![A-Za-z0-9-])${esc}(?![A-Za-z0-9-])`, "i").test(stripped)
+          : false;
+      });
+      if (!stripped || stripped.length < 14 || residualHits) {
+        return `Verified delivery outcome in ${sourcePart} (${datePart}): "${cleanQuote}".`;
+      }
+      return `Observed in ${sourcePart} (${datePart}): "${cleanQuote}".`;
     }
     return `Measured gap noted in ${sourcePart} (${datePart}): "${cleanQuote}".`;
   }
 
   const prefix = narrative.slice(0, matchedStart).trim();
   const suffix = narrative.slice(matchedEnd).trim();
-  const stripped = [prefix, suffix].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
-  if (stripped.length >= 10) {
+  const stripped = stripAllLexiconTerms([prefix, suffix].filter(Boolean).join(" "), lexicon);
+  if (stripped.length >= 14) {
     return `${stripped.replace(/[.]+$/, "")} (cite dated delivery ticket or 360 quote).`;
   }
   return rule.replacementHint;
@@ -289,6 +321,7 @@ export function lintTextForBias(params: {
           matchedStart: startIndex,
           matchedEnd: endIndex,
           rule,
+          lexicon,
           evidenceQuote,
           evidenceDate,
           sourceLabel,

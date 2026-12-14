@@ -8,6 +8,8 @@ export interface EmployeeMeritAllocation {
   currentLevel: string;
   targetLevel: string;
   finalRating: EmployeePacket["finalRating"];
+  packetStatus: EmployeePacket["packetStatus"];
+  payrollEligibility: "ELIGIBLE_LOCKED" | "HOLD_PENDING_LOCK" | "HOLD_BLOCKED_PACKET";
   promotionApplied: boolean;
   baseSalaryEur: number;
   promoFloorPct: number;
@@ -27,7 +29,19 @@ export interface MeritPoolSummary {
   utilizationPct: number;
   budgetStatus: "WITHIN_BUDGET" | "OVER_BUDGET";
   overageEur: number;
+  lockedCount: number;
+  pendingLockCount: number;
+  blockedPacketCount: number;
+  provisionalBlockedSpendEur: number;
   allocations: EmployeeMeritAllocation[];
+}
+
+function getPayrollEligibility(
+  status: EmployeePacket["packetStatus"]
+): EmployeeMeritAllocation["payrollEligibility"] {
+  if (status === "LOCKED") return "ELIGIBLE_LOCKED";
+  if (status === "READY_FOR_CALIBRATION") return "HOLD_PENDING_LOCK";
+  return "HOLD_BLOCKED_PACKET";
 }
 
 function roundCents(value: number): number {
@@ -100,6 +114,8 @@ export function solveMeritPool(params: {
       currentLevel: d.emp.currentLevel,
       targetLevel: d.emp.targetLevel,
       finalRating: d.emp.finalRating,
+      packetStatus: d.emp.packetStatus,
+      payrollEligibility: getPayrollEligibility(d.emp.packetStatus),
       promotionApplied: d.promotionApplied,
       baseSalaryEur: d.emp.baseSalaryEur,
       promoFloorPct: d.promoFloorPct,
@@ -158,6 +174,21 @@ export function solveMeritPool(params: {
     ? roundCents(totalAllocatedEur - approvedBudgetEur)
     : 0;
 
+  const lockedCount = allocations.filter(
+    (a) => a.payrollEligibility === "ELIGIBLE_LOCKED"
+  ).length;
+  const pendingLockCount = allocations.filter(
+    (a) => a.payrollEligibility === "HOLD_PENDING_LOCK"
+  ).length;
+  const blockedPacketCount = allocations.filter(
+    (a) => a.payrollEligibility === "HOLD_BLOCKED_PACKET"
+  ).length;
+  const provisionalBlockedSpendEur = roundCents(
+    allocations
+      .filter((a) => a.payrollEligibility === "HOLD_BLOCKED_PACKET")
+      .reduce((acc, a) => acc + a.raiseEur, 0)
+  );
+
   return {
     totalPayrollBaseEur,
     approvedBudgetEur,
@@ -170,6 +201,10 @@ export function solveMeritPool(params: {
         : 0,
     budgetStatus: overBudget ? "OVER_BUDGET" : "WITHIN_BUDGET",
     overageEur,
+    lockedCount,
+    pendingLockCount,
+    blockedPacketCount,
+    provisionalBlockedSpendEur,
     allocations,
   };
 }
