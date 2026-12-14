@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="squircle-clip">
+      <rect x="24" y="24" width="976" height="976" rx="220" />
+    </clipPath>
+    <linearGradient id="indigo-core" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#3730a3" />
+    </linearGradient>
+    <linearGradient id="cyan-optic" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <filter id="soft-depth" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#09090b" flood-opacity="0.12" />
+    </filter>
+  </defs>
+
+  <!-- Swiss White Squircle Container -->
+  <rect x="24" y="24" width="976" height="976" rx="220" fill="#ffffff" stroke="#e4e4e7" stroke-width="6" />
+
+  <g clip-path="url(#squircle-clip)">
+    <g transform="translate(512, 512)" filter="url(#soft-depth)">
+      <!-- Hexagonal Architectural Gateway -->
+      <polygon
+        points="0,-392 340,-196 340,196 0,392 -340,196 -340,-196"
+        fill="none"
+        stroke="#0f172a"
+        stroke-width="36"
+        stroke-linejoin="round"
+      />
+      <polygon
+        points="0,-356 308,-178 308,178 0,356 -308,178 -308,-178"
+        fill="none"
+        stroke="#4f46e5"
+        stroke-width="4"
+        opacity="0.45"
+        stroke-dasharray="16, 12"
+      />
+
+      <!-- 100% Watertight Solid Base Silhouette (Symmetrical Origami Owl) -->
+      <path
+        d="M 0,-240 L 84,-204 L 164,-256 L 168,-132 L 240,18 L 198,192 L 86,278 L 0,306 L -86,278 L -198,192 L -240,18 L -168,-132 L -164,-256 L -84,-204 Z"
+        fill="#0f172a"
+      />
+
+      <!-- Ear Tufts (Left & Right) -->
+      <polygon points="-84,-204 -164,-256 -168,-132 -100,-138" fill="#1e293b" />
+      <polygon points="84,-204 164,-256 168,-132 100,-138" fill="#334155" />
+      <polygon points="-164,-256 -130,-192 -168,-132" fill="#4f46e5" />
+      <polygon points="164,-256 130,-192 168,-132" fill="#3730a3" />
+
+      <!-- Crown & Forehead Facets -->
+      <polygon points="0,-240 -84,-204 0,-138" fill="#334155" />
+      <polygon points="0,-240 84,-204 0,-138" fill="#1e293b" />
+      <polygon points="-84,-204 -100,-138 0,-138" fill="#475569" />
+      <polygon points="84,-204 100,-138 0,-138" fill="#334155" />
+
+      <!-- Facial Discs (Bilateral Calibration Balance) -->
+      <polygon points="0,-138 -100,-138 -168,-132 -162,-28 -48,-18" fill="#1e293b" />
+      <polygon points="0,-138 100,-138 168,-132 162,-28 48,-18" fill="#0f172a" />
+
+      <!-- Brow Ridges -->
+      <polygon points="0,-138 -154,-118 -136,-90 -24,-84" fill="#64748b" />
+      <polygon points="0,-138 154,-118 136,-90 24,-84" fill="#94a3b8" />
+
+      <!-- Predatory Slanted Almond Eye Sockets -->
+      <polygon points="-38,-82 -128,-96 -140,-54 -62,-40" fill="#09090b" />
+      <polygon points="38,-82 128,-96 140,-54 62,-40" fill="#09090b" />
+
+      <!-- Focused Almond Optics (Cyan/Indigo Iris + Crisp Slit Pupil) -->
+      <polygon points="-50,-76 -116,-88 -124,-60 -66,-48" fill="url(#cyan-optic)" />
+      <polygon points="50,-76 116,-88 124,-60 66,-48" fill="url(#cyan-optic)" />
+      <polygon points="-84,-82 -94,-64 -82,-54 -72,-68" fill="#09090b" />
+      <polygon points="84,-82 94,-64 82,-54 72,-68" fill="#09090b" />
+
+      <!-- Geometric Beak -->
+      <polygon points="0,-88 -26,-52 0,-2" fill="#f59e0b" />
+      <polygon points="0,-88 26,-52 0,-2" fill="#d97706" />
+
+      <!-- Folded Wings (Left & Right) -->
+      <polygon points="-168,-132 -240,18 -154,24" fill="#334155" />
+      <polygon points="168,-132 240,18 154,24" fill="#1e293b" />
+      <polygon points="-240,18 -198,192 -126,118 -154,24" fill="#1e293b" />
+      <polygon points="240,18 198,192 126,118 154,24" fill="#0f172a" />
+      <polygon points="-198,192 -86,278 -126,118" fill="#334155" />
+      <polygon points="198,192 86,278 126,118" fill="#1e293b" />
+
+      <!-- Central Chest Shield & Balanced Calibration Plumage -->
+      <polygon points="0,-2 -154,24 -126,118 0,92" fill="#475569" />
+      <polygon points="0,-2 154,24 126,118 0,92" fill="#334155" />
+      <polygon points="0,92 -126,118 -86,278 0,214" fill="#1e293b" />
+      <polygon points="0,92 126,118 86,278 0,214" fill="#0f172a" />
+
+      <!-- Indigo Diamond Core (Balance Fulcrum) -->
+      <polygon points="0,24 -44,86 0,148 44,86" fill="url(#indigo-core)" />
+      <polygon points="0,46 -22,86 0,126 22,86" fill="#38bdf8" opacity="0.85" />
+
+      <!-- Tail Apex -->
+      <polygon points="0,214 -86,278 0,306" fill="#334155" />
+      <polygon points="0,214 86,278 0,306" fill="#1e293b" />
+    </g>
+  </g>
+</svg>

@@ -31,7 +31,7 @@ z_m = (r_bar_m - mu_org) / (max(sigma_org, sigma_target) / sqrt(n_m))
 
 Using `max(sigma_org, sigma_target)` in the denominator prevents division by zero when active ratings have zero variance. Teams with `z_m > +1.25` trigger `LENIENCY_SKEW`, teams with `z_m < -1.25` trigger `SEVERITY_SKEW`, and teams with `n_m < 3` report `INSUFFICIENT_SAMPLE`.
 
-## 3. Budget-capped merit solver
+## 3. Budget-capped merit solver and payroll eligibility
 
 Given total payroll base `P`, pool budget percentage `p_pool` (`M = (p_pool / 100) * P`), tier multipliers `[0.0, 1.0, 1.65, 2.4]`, and promotion floor `minPromoRaisePct`:
 
@@ -39,3 +39,4 @@ Given total payroll base `P`, pool budget percentage `p_pool` (`M = (p_pool / 10
 2. Promoted employees receive at least `minPromoRaisePct` of their base salary first.
 3. If total promotion floor spend exceeds `M`, the solver marks `budgetStatus = "OVER_BUDGET"`, reports the exact deficit, and sets non-floor merit raises to `0%`.
 4. Otherwise, remaining budget `R = M - promoFloorSpend` is distributed proportionally to `base_i * multiplier(rating_i)` and rounded to cents so total allocated spend never exceeds `M`.
+5. Every allocation carries `payrollEligibility`: `ELIGIBLE_LOCKED` (`LOCKED`), `HOLD_PENDING_LOCK` (`READY_FOR_CALIBRATION`), or `HOLD_BLOCKED_PACKET` (`NEEDS_EVIDENCE_REWRITE`), exported in the RFC-4180 CSV alongside provisional blocked spend totals.
