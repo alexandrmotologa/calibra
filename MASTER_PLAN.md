@@ -2,7 +2,7 @@
 
 > Evidence-grounded performance review compiler, manager bias linter, and promotion calibration cockpit.
 > Target positioning: Applied AI Engineer, Responsible AI / Anti-Bias Architect, HRTech Platform Engineer.
-> Ecosystem synergy: Complements `hirescore` (external hiring rubrics) and `reviewforge` (code PR review) with internal employee performance cycles, 360 synthesis, and merit calibration (0% overlap).
+> Ecosystem synergy: Complements [hirescore](https://github.com/alexandrmotologa/hirescore) (external hiring rubrics) and [reviewforge](https://github.com/alexandrmotologa/reviewforge) (code PR review) with internal employee performance cycles, 360 synthesis, and merit calibration (0% overlap).
 
 ## 1. Executive Summary and Strategic Positioning
 
@@ -12,14 +12,14 @@ Biannual performance reviews and promotion cycles break down in three predictabl
 2. **Calibration inflation across departments:** Some managers grade generously (`Exceeds` for 60% of their team) while strict managers hold high performers at `Meets`, distorting merit bonuses and promotions when teams meet in calibration.
 3. **Manual promotion packet assembly:** Engineering and People leads spend 15 to 20 hours per cycle digging through Jira/Linear exports, PR logs, and peer feedback documents before writing a single calibration brief.
 
-### 1.2 Ecosystem Audit Across `B:\workgit` (0% Overlap)
-An audit of the repositories in `B:\workgit` confirms zero functional overlap across the People-Ops and engineering tooling stack:
-- `hirescore`: Pre-hire JD rubric screening, candidate CV quote verification, and interview scheduling.
-- `offerbench`: Pre-signature compensation band governance, pay compression detection, and gross-to-net total-rewards offer modeling.
-- `hr-autopilot`: Post-acceptance single-hire onboarding, leave overlap analysis, and employee offboarding liquidation.
-- `payrollguard`: Monthly payroll run variance auditing and pre-disbursement bank anomaly detection.
-- `shiftpilot` and `relocpilot`: Workforce shift scheduling and cross-border relocation checklists.
-- `reviewforge`: Automated source-code pull-request AST review and OWASP scanning.
+### 1.2 Ecosystem Positioning (0% Overlap)
+Comparison against companion People-Ops and engineering tooling repositories confirms zero functional overlap:
+- [hirescore](https://github.com/alexandrmotologa/hirescore): Pre-hire JD rubric screening, candidate CV quote verification, and interview scheduling.
+- [offerbench](https://github.com/alexandrmotologa/offerbench): Pre-signature compensation band governance, pay compression detection, and gross-to-net total-rewards offer modeling.
+- [hr-autopilot](https://github.com/alexandrmotologa/hr-autopilot): Post-acceptance single-hire onboarding, leave overlap analysis, and employee offboarding liquidation.
+- [payrollguard](https://github.com/alexandrmotologa/payrollguard): Monthly payroll run variance auditing and pre-disbursement bank anomaly detection.
+- [shiftpilot](https://github.com/alexandrmotologa/shiftpilot) and [relocpilot](https://github.com/alexandrmotologa/relocpilot): Workforce shift scheduling and cross-border relocation checklists.
+- [reviewforge](https://github.com/alexandrmotologa/reviewforge): Automated source-code pull-request AST review and OWASP scanning.
 - `calibra` (this project): Internal **employee performance review compiler and promotion calibration workspace**. It maps delivery logs and 360 peer snippets to role competency matrices via verified verbatim quotes, flags vague or biased phrasing deterministically, computes manager calibration Z-scores to detect rating inflation or deflation, and balances merit and promotion budgets under committee approval.
 
 ### 1.3 Portfolio, GitHub and LinkedIn Positioning
@@ -62,8 +62,8 @@ An audit of the repositories in `B:\workgit` confirms zero functional overlap ac
              v                                                 v
 +-------------------------------+         +-----------------------------+
 |  Supabase Postgres + Outbox   |         |  Calibration Committee Sign |
-|  - testeazycode org (isolated |         |  - Override / Lock Ratings  |
-|    calibra_* tables + RLS)    |         |  - A4 Promotion Packet      |
+|  - Isolated calibra_*         |         |  - Override / Lock Ratings  |
+|    tables with RLS enabled    |         |  - A4 Promotion Packet      |
 |  - Audit Trail & Webhooks     |         |  - HRIS Merit CSV Export    |
 +-------------------------------+         +-----------------------------+
 ```
@@ -124,13 +124,12 @@ To stand apart visually across the portfolio (never sharing a generic KPI-plus-t
 ### 5.2 Accessibility, UI Standards & Persistence
 - **Product UI:** Clean English-only SaaS interface (`EN`), `tabular-nums` for percentages, Z-scores, and merit budgets, `white-space: nowrap; flex-shrink: 0` on all buttons/tabs/badges.
 - **Responsive & WCAG 2.1 AA:** Verified across `320px` to `1920px` with zero horizontal overflow; Escape/backdrop close on modals; visible focus indicators.
-- **Supabase Persistence:** Isolated `calibra_*` tables inside `testeazycode` (`testeazycode-apps` / `sudzuehzbxdtnhyhgrxn`) with RLS + per-session workspace scoping and `localStorage` fallback.
-- **Portfolio Integration:** Follow `mtlg-portfolio-sync` cleanly at inception (`DEV`) and completion (`LIVE` with real UI screenshots and demo GIF in `mtlg-site` and `mtlglabs-space`, zero logos in carousels).
+- **Supabase Persistence:** Isolated `calibra_*` tables in Supabase Postgres with RLS + per-session workspace scoping and `localStorage` fallback.
 
 ## 6. Directory Structure
 
 ```text
-B:\workgit\calibra\
+calibra/
 ├── src/
 │   ├── app/
 │   │   ├── page.tsx                         # Calibration Command Center
@@ -174,4 +173,4 @@ B:\workgit\calibra\
 3. **Phase 3: UI Pages, Charts & Printable Packets (`src/app/`, `src/components/`)**
    - Build all 4 routes with live bell-curve/skew visualization, interactive bias rewrites, A4 printable packets, and HRIS CSV export.
 4. **Phase 4: Audit, Accessibility, Media & Deployment**
-   - Pass `vitest run`, `tsc --noEmit`, `eslint .`, `next build`, Playwright 6-viewport verification, `accesslumens` (`0` Critical/Serious), live Vercel deploy, and `mtlg-portfolio-sync`.
+   - Pass `vitest run`, `tsc --noEmit`, `eslint .`, `next build`, Playwright 6-viewport verification, `accesslumens` (`0` Critical/Serious), and live Vercel deploy.

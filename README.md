@@ -39,15 +39,15 @@
 
 ## Ecosystem positioning (0% overlap)
 
-Within the HR and engineering tooling suite in `B:\workgit`, each application owns one bounded lifecycle stage:
+Within the HR and engineering tooling suite, each application owns one bounded lifecycle stage:
 
 | Project | Lifecycle stage | Responsibility |
 |---|---|---|
-| `hirescore` | Pre-hire screening | JD rubric scoring, quote-verified CV review, and interview scheduling |
-| `offerbench` | Offer negotiation | Compensation bands, pay compression checks, and gross-to-net offer modeling |
-| `hr-autopilot` | Post-acceptance ops | Onboarding checklists, leave overlap analysis, and offboarding liquidation |
-| `payrollguard` | Payroll execution | Monthly payroll variance checks and bank anomaly detection |
-| `reviewforge` | Code engineering | Pull-request AST diff auditing and OWASP pre-merge checks |
+| [hirescore](https://github.com/alexandrmotologa/hirescore) | Pre-hire screening | JD rubric scoring, quote-verified CV review, and interview scheduling |
+| [offerbench](https://github.com/alexandrmotologa/offerbench) | Offer negotiation | Compensation bands, pay compression checks, and gross-to-net offer modeling |
+| [hr-autopilot](https://github.com/alexandrmotologa/hr-autopilot) | Post-acceptance ops | Onboarding checklists, leave overlap analysis, and offboarding liquidation |
+| [payrollguard](https://github.com/alexandrmotologa/payrollguard) | Payroll execution | Monthly payroll variance checks and bank anomaly detection |
+| [reviewforge](https://github.com/alexandrmotologa/reviewforge) | Code engineering | Pull-request AST diff auditing and OWASP pre-merge checks |
 | `calibra` | Internal review cycle | Evidence-grounded review packets, anti-bias redline linting, Z-score calibration, and merit pool allocation |
 
 ## Core capabilities
